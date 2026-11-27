@@ -94,6 +94,18 @@ function check(cond, msg) {
   check(b.turn === WHITE, 'turn stays with white after black can pass');
 }
 
+// hasMoves: no normal move (nothing adjacent) but a jump is still legal.
+{
+  const b = A.newBoard();
+  b.stones = new Array(N).fill(EMPTY);
+  b.stones[idx2(3, 3)] = BLACK;
+  for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) {
+    if (x === 3 && y === 3) continue;
+    b.stones[idx2(x, y)] = WHITE; // ring at distance one: no normal moves
+  }
+  check(A.hasMoves(b, BLACK), 'jump-only black still has moves');
+}
+
 // Random playouts: games end, moves are legal, invariants hold.
 {
   let totalPlies = 0, winsW = 0, winsB = 0, draws = 0;

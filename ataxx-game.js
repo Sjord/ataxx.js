@@ -111,12 +111,20 @@
     return moves;
   }
 
+  // Does `side` have a legal move? This is a hot path (makeMove and
+  // result() call it for every search node), so it only tests for
+  // existence instead of building the full move list, and stops at the
+  // first hit. A normal move needs a stone next to an empty square; if
+  // the board has none of those, a jump (distance two) may still remain.
+  // (Scanning stones, not empty squares, finds a move almost instantly on
+  // a sparse board.)
   function hasMoves(board, side) {
-    const saved = board.turn;
-    board.turn = side;
-    const result = legalMoves(board).length > 0;
-    board.turn = saved;
-    return result;
+    const stones = board.stones;
+    for (let i = 0; i < N; i++)
+      if (stones[i] === side && adjacent(i, EMPTY, stones).length > 0) return true;
+    for (let i = 0; i < N; i++)
+      if (stones[i] === side && jumpsFrom(i, stones).length > 0) return true;
+    return false;
   }
 
   // Apply a move (mutates board). The move type follows from the distance
