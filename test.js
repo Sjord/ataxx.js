@@ -201,6 +201,44 @@ function check(cond, msg) {
   check(wins >= 70, 'search wins at least 70% of games vs a random opponent');
 }
 
+// Regression: chooseMove must only ever play a truly best move. The old
+// root window (alpha, ∞) returned upper bounds that happened to equal the
+// best score for inferior moves and added them to the tied list (~55% of
+// samples before the fix); with the (bestScore - 1, ∞) window every
+// score of bestScore or higher comes back exact.
+{
+  function midgame(k) {
+    const b = A.newBoard();
+    let n = 0;
+    while (n++ < k && A.result(b) === null)
+      A.makeMove(b, A.legalMoves(b)[Math.floor(Math.random() * A.legalMoves(b).length)]);
+    return b;
+  }
+  let bad = 0, samples = 0;
+  for (let p = 0; p < 25; p++) {
+    const b = midgame(8 + 30 * Math.random());
+    if (A.result(b)) continue;
+    const side = b.turn;
+    const moves = A.legalMoves(b);
+    // Exact score of each root move: a ±1e9 window can never cut off,
+    // and matches the depth chooseMove(b, 2) searches to.
+    const scores = moves.map(m => {
+      const nb = { stones: b.stones.slice(), turn: b.turn };
+      A.makeMove(nb, m);
+      return A.search(nb, 1, -1e9, 1e9, side);
+    });
+    const best = Math.max(...scores);
+    for (let s = 0; s < 5; s++) {
+      const m = A.chooseMove(b, 2);
+      samples++;
+      const i = moves.findIndex(x => x.from === m.from && x.to === m.to);
+      if (scores[i] < best) bad++;
+    }
+  }
+  console.log(`tie regression: ${samples} chooseMove samples, ${bad} not truly best`);
+  check(bad === 0, 'chooseMove only plays truly best moves');
+}
+
 // The search stays fast enough to play in the browser (500 ms think delay).
 {
   function midgame(k) {

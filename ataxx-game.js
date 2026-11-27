@@ -8,8 +8,9 @@
  * Every .ataxx-game element becomes an independent game. The human plays
  * white (top-right and bottom-left corners) and moves first; the computer
  * plays black (top-left and bottom-right corners) with an alpha–beta
- * search: depth 3, evaluated by stone count. Replace chooseMove() or
- * evaluate() to make the computer play differently.
+ * search: depth 4, captures tried first, evaluated by stone count plus
+ * growth potential. Replace chooseMove() or evaluate() to make the
+ * computer play differently.
  *
  * The human moves in two clicks: first click one of the white pieces to
  * select it (its destinations get highlighted), then click a destination.
@@ -163,36 +164,60 @@
   /* ------------------------------------------------------------------ *
    * Computer player: minimax with alpha–beta pruning.
    *
-   * Positions are scored by a stone-count heuristic: the number of the
-   * scoring side's stones minus the opponent's. The search always scores
-   * from the perspective of the side that started it (board.turn at the
-   * root), maximising on that side's turns and minimising on the
-   * opponent's; because the perspective follows the side and not the ply,
-   * passes (the turn staying with the mover) need no special case.
-   * Terminal positions are scored 1000× higher so a game that is
-   * actually decided always beats a good-looking heuristic.
+   * The search always scores from the perspective of the side that
+   * started it (board.turn at the root), maximising on that side's
+   * turns and minimising on the opponent's; because the perspective
+   * follows the side and not the ply, passes (the turn staying with the
+   * mover) need no special case. Terminal positions are scored 1000×
+   * higher so a game that is actually decided always beats a
+   * good-looking heuristic.
    *
-   * Tune with DEPTH (search depth, in plies); make evaluate() richer
-   * (e.g. also count potential/adjacency) to play smarter.
+   * The depth is even, so the search ends after the opponent's reply
+   * and never assumes the computer gets the last capture. Moves are
+   * tried captures-first, which prunes the rest of the list hardest.
+   *
+   * Tune with DEPTH; make evaluate() richer to play smarter.
    * ------------------------------------------------------------------ */
 
-  const DEPTH = 3;
+  const DEPTH = 4;
 
   function cloneBoard(board) {
     return { stones: board.stones.slice(), turn: board.turn };
   }
 
-  // Stone-count difference from `side`'s perspective.
+  // Empty squares in the 8-neighbourhood of sq (a count, no allocation).
+  function emptyNeighbours(sq, stones) {
+    const x = sq % SIZE, y = (sq / SIZE) | 0;
+    let n = 0;
+    for (const [dx, dy] of SINGLE_OFFSETS) {
+      const nx = x + dx, ny = y + dy;
+      if (nx >= 0 && nx < SIZE && ny >= 0 && ny < SIZE && stones[idx(nx, ny)] === EMPTY) n++;
+    }
+    return n;
+  }
+
+  // Material dominates: a stone difference is worth more than growth
+  // potential (your stones' empty neighbours minus the opponent's),
+  // which breaks the tie between equal-count positions. Stones near the
+  // edge have less potential, so edges come out slightly preferred.
   function evaluate(board, side) {
-    return count(board, side) - count(board, opp(side));
+    const stones = board.stones;
+    let material = 0, potential = 0;
+    for (let i = 0; i < N; i++) {
+      const s = stones[i];
+      if (s === EMPTY) continue;
+      const sign = s === side ? 1 : -1;
+      material += sign;
+      potential += sign * emptyNeighbours(i, stones);
+    }
+    return 4 * material + potential;
   }
 
   function search(board, depth, alpha, beta, side) {
-    const diff = evaluate(board, side);
-    if (result(board) !== null) return 1000 * diff;
-    if (depth === 0) return diff;
-    const moves = legalMoves(board);
-    if (moves.length === 0) return 1000 * diff; // unreachable, but safe
+    if (result(board) !== null) return 1000 * evaluate(board, side);
+    if (depth === 0) return evaluate(board, side);
+    const moves = orderedMoves(board);
+    if (moves.length === 0) return 1000 * evaluate(board, side); // unreachable, but safe
     const maximizing = board.turn === side;
     let best = maximizing ? -Infinity : Infinity;
     for (const m of moves) {
@@ -211,20 +236,39 @@
     return best;
   }
 
-  // The best move for the side to move (random pick among tied moves,
-  // so equal replies are not played identically every time).
-  function chooseMove(board) {
+  // Moves ordered captures-first: the most forcing move is tried first,
+  // which makes alpha–beta prune the rest hardest. The same order helps
+  // both kinds of node: at a minimizing node the mover's big captures
+  // are exactly the worst lines for the side being scored.
+  function orderedMoves(board) {
+    const foe = opp(board.turn);
+    return legalMoves(board)
+      .map(m => ({ m, cap: adjacent(m.to, foe, board.stones).length }))
+      .sort((a, b) => b.cap - a.cap)
+      .map(x => x.m);
+  }
+
+  // The best move for the side to move (random pick among truly tied
+  // moves, so equal replies are not played identically every time).
+  //
+  // Alpha–beta only returns exact values inside the window: a move
+  // searched with alpha equal to the best score so far can return an
+  // upper bound that happens to equal that score, making a worse move
+  // look like a tie. Scores are integers, so instead the moves are
+  // searched with the window (bestScore - 1, ∞): every score of
+  // bestScore or higher comes back exact, and lower scores are excluded.
+  // The first move gets a full window, since -Infinity - 1 is still
+  // -Infinity.
+  function chooseMove(board, depth = DEPTH) {
     const side = board.turn;
     let bestMoves = [];
     let bestScore = -Infinity;
-    let alpha = -Infinity;
-    for (const m of legalMoves(board)) {
+    for (const m of orderedMoves(board)) {
       const nb = cloneBoard(board);
       makeMove(nb, m);
-      const score = search(nb, DEPTH - 1, alpha, Infinity, side);
+      const score = search(nb, depth - 1, bestScore - 1, Infinity, side);
       if (score > bestScore) { bestScore = score; bestMoves = [m]; }
       else if (score === bestScore) bestMoves.push(m);
-      if (score > alpha) alpha = score;
     }
     return bestMoves[Math.floor(Math.random() * bestMoves.length)];
   }

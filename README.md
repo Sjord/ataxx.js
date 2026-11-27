@@ -32,15 +32,21 @@ top of it.
   full (or no moves exist at all) or one side has no pieces left. Most
   stones wins.
 - The computer searches with [minimax and alpha–beta
-  pruning](https://en.wikipedia.org/wiki/Alpha%E2%80%93beta_pruning) to a
-  depth of 3 plies (`DEPTH` in `ataxx-game.js`). Positions are scored with
-  a simple stone-count heuristic (`evaluate()`: own stones minus opponent
-  stones); terminal positions are scaled ×1000 so a decided game always
-  beats a good-looking heuristic. Ties are broken at random. In tests the
-  computer wins ~100% of games against a random opponent (avg ~30 plies,
-  vs ~70 for random vs random), and a search takes well under the 500 ms
-  "thinking" delay. To make it stronger, raise `DEPTH` or make
-  `evaluate()` richer (e.g. also reward potential/adjacency).
+  pruning](https://en.wikipedia.org/wiki/Alpha%E2%80%93beta_pruning) to
+  depth 4 (`DEPTH` in `ataxx-game.js`) — an even depth, so the search ends
+  after the opponent's reply and never assumes the computer gets the last
+  capture. Moves are tried captures-first to maximise pruning. Positions
+  are scored by `evaluate()` (stone count plus growth potential: the empty
+  neighbours of your stones minus the opponent's, which slightly favours
+  the edge); terminal positions are scaled ×1000 so a decided game always
+  beats a good-looking heuristic. Ties are broken at random, and the
+  tie list is kept honest by searching the root moves with the window
+  `(bestScore − 1, ∞)`, since an alpha–beta upper bound can otherwise make
+  an inferior move look tied with the best one. In tests the computer wins
+  ~100% of games against a random opponent (avg ~30 plies, vs ~70 for
+  random vs random), and a search takes well under the 500 ms "thinking"
+  delay (worst case ~10 ms). To make it stronger, raise `DEPTH` or make
+  `evaluate()` richer.
 - `legalMoves()` is deduplicated (one entry per destination square, no
   jump where a normal move reaches the same square), which keeps the
   search small; `movesFrom(board, from)` gives the per-piece view the UI
