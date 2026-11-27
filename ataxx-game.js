@@ -2,8 +2,12 @@
  * ataxx-game.js — a simple Ataxx game for the browser.
  *
  * Usage:
- *   <div class="ataxx-game"></div>
+ *   <div class="ataxx-game">Sorry, enable JavaScript</div>
  *   <script src="ataxx-game.js"></script>
+ *
+ * Any existing content of a .ataxx-game element — such as a fallback
+ * message for when JavaScript is disabled — is removed when the game
+ * loads, and the game is placed there instead.
  *
  * Every .ataxx-game element becomes an independent game. The human plays
  * white (top-right and bottom-left corners) and moves first; the computer
@@ -303,6 +307,9 @@
   }
 
   function createGame(el) {
+    // Replace any existing content (e.g. a fallback message for when
+    // JavaScript is disabled) with the game.
+    el.textContent = '';
     const cells = [];
     const boardEl = document.createElement('div');
     boardEl.className = 'ataxx-board';
@@ -340,8 +347,7 @@
         : new Set();
       for (let i = 0; i < N; i++) {
         const s = board.stones[i];
-        let cls = 'ataxx-cell'
-          + (s === WHITE ? ' ataxx-white' : s === BLACK ? ' ataxx-black' : '');
+        let cls = 'ataxx-cell';
         if (interactive) {
           if (s === WHITE)
             cls += ' ataxx-legal' + (i === selected ? ' ataxx-selected' : '');
