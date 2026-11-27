@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>ataxx UI test</title>
+</head>
+<body>
+  <div class="ataxx-game" id="g1"></div>
+  <div class="ataxx-game" id="g2"></div>
+  <script src="ataxx-game.js"></script>
+  <script>
+  // Simulate a human click and report the resulting DOM state.
+  window.addEventListener('load', () => {
+    const g1 = document.getElementById('g1');
+    const g2 = document.getElementById('g2');
+    const out = document.createElement('pre');
+    out.id = 'ui-test-result';
+    document.body.appendChild(out);
+
+    function boardOf(g) {
+      const cells = [...g.querySelectorAll('.ataxx-cell')];
+      let board = '';
+      for (let y = 0; y < 7; y++) {
+        for (let x = 0; x < 7; x++) {
+          const p = cells[y * 7 + x].querySelector('.ataxx-piece');
+          board += p ? (p.classList.contains('ataxx-black') ? 'B' : 'W') : '.';
+        }
+        board += '\n';
+      }
+      return { board, cells };
+    }
+
+    setTimeout(() => {
+      const cells = [...g1.querySelectorAll('.ataxx-cell.ataxx-legal')];
+      const initial = boardOf(g1).board;
+      if (!cells.length) { out.textContent = 'FAIL: no legal cells highlighted'; return; }
+      cells[Math.floor(Math.random() * cells.length)].click();
+      const afterHuman = g1.querySelector('.ataxx-status').textContent;
+      setTimeout(() => {
+        const { board, cells: c2 } = boardOf(g1);
+        out.textContent =
+          'INITIAL:\n' + initial +
+          '\nAFTER HUMAN CLICK (status): ' + afterHuman +
+          '\nAFTER COMPUTER (status): ' + g1.querySelector('.ataxx-status').textContent +
+          '\nSCORE: ' + g1.querySelector('.ataxx-score').textContent +
+          '\nFINAL:\n' + board +
+          '\nG1 CELLS: ' + c2.length +
+          '\nG2 CELLS: ' + g2.querySelectorAll('.ataxx-cell').length +
+          '\nG2 STATUS: ' + g2.querySelector('.ataxx-status').textContent +
+          '\nG2 SCORE: ' + g2.querySelector('.ataxx-score').textContent +
+          '\nBUTTONS: ' + document.querySelectorAll('.ataxx-new-game').length;
+      }, 1500);
+    }, 300);
+  });
+  </script>
+</body>
+</html>

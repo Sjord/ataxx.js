@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>ataxx full-game test</title>
+</head>
+<body>
+  <div class="ataxx-game" id="g1"></div>
+  <script src="ataxx-game.js"></script>
+  <script>
+  // Auto-play a full game by clicking random legal cells, then restart.
+  window.addEventListener('load', () => {
+    const g = document.getElementById('g1');
+    const out = document.createElement('pre');
+    out.id = 'ui-test-result';
+    document.body.appendChild(out);
+    let plies = 0;
+
+    function tick() {
+      const status = g.querySelector('.ataxx-status').textContent;
+      if (/win|Draw/i.test(status)) {
+        // game over: check the board is consistent, then restart
+        const stones = [...g.querySelectorAll('.ataxx-cell')]
+          .map(c => c.querySelector('.ataxx-piece') ? 1 : 0);
+        out.textContent =
+          'RESULT: ' + status +
+          '\nSCORE: ' + g.querySelector('.ataxx-score').textContent +
+          '\nPLY COUNT: ' + plies +
+          '\nPIECES ON BOARD: ' + stones.reduce((a, b) => a + b, 0);
+        setTimeout(() => {
+          g.querySelector('.ataxx-new-game').click();
+          setTimeout(() => {
+            out.textContent +=
+              '\nAFTER RESTART (status): ' +
+              g.querySelector('.ataxx-status').textContent +
+              '\nAFTER RESTART (score): ' +
+              g.querySelector('.ataxx-score').textContent +
+              '\nRESTART PIECES: ' +
+              [...g.querySelectorAll('.ataxx-piece')].length;
+          }, 500);
+        }, 200);
+        return;
+      }
+      const legal = [...g.querySelectorAll('.ataxx-cell.ataxx-legal')];
+      if (legal.length) {
+        legal[Math.floor(Math.random() * legal.length)].click();
+        plies++;
+      }
+      setTimeout(tick, 1500);
+    }
+    setTimeout(tick, 300);
+  });
+  </script>
+</body>
+</html>
