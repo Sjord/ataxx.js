@@ -329,6 +329,8 @@
     let board = null;
     let busy = false;  // true while the computer is "thinking"
     let selected = null; // square of the selected own piece, or null
+    let pendingFrom = null; // computer piece about to move; highlighted first
+    let gameSeq = 0; // bumped on restart so pending move timers can abort
 
     function render() {
       const interactive = !busy && board.turn === WHITE && !result(board);
@@ -345,6 +347,10 @@
             cls += ' ataxx-legal' + (i === selected ? ' ataxx-selected' : '');
           else if (s === EMPTY && targets.has(i))
             cls += ' ataxx-hint ataxx-legal';
+        } else if (i === pendingFrom) {
+          // The computer piece about to move, highlighted just before the
+          // move is played so the user can follow it.
+          cls += ' ataxx-selected';
         }
         cells[i].className = cls;
         cells[i].textContent = '';
@@ -384,14 +390,24 @@
     }
 
     function computerMove() {
+      const seq = gameSeq; // abort these timers if the game is restarted
       busy = true;
       statusEl.textContent = 'Computer is thinking…';
       setTimeout(() => {
+        if (seq !== gameSeq) return;
         const mover = board.turn;
-        makeMove(board, chooseMove(board));
+        const move = chooseMove(board);
+        // Highlight the piece that is going to move, then play it.
+        pendingFrom = move.from;
         render();
-        if (board.turn === mover) statusEl.textContent = 'You have no moves — you pass.';
-        syncTurn();
+        setTimeout(() => {
+          if (seq !== gameSeq) return;
+          pendingFrom = null;
+          makeMove(board, move);
+          render();
+          if (board.turn === mover) statusEl.textContent = 'You have no moves — you pass.';
+          syncTurn();
+        }, 500);
       }, 500);
     }
 
@@ -420,6 +436,8 @@
       board = newBoard();
       busy = false;
       selected = null;
+      pendingFrom = null;
+      gameSeq++; // abort any pending computer-move timers
       statusEl.textContent = 'Your turn';
       render();
       syncTurn();
