@@ -7,8 +7,9 @@
  *
  * Every .ataxx-game element becomes an independent game. The human plays
  * white (top-right and bottom-left corners) and moves first; the computer
- * plays black (top-left and bottom-right corners) and makes random but
- * legal moves. Replace chooseMove() to make the computer smarter.
+ * plays black (top-left and bottom-right corners) with an alpha–beta
+ * search: depth 3, evaluated by stone count. Replace chooseMove() or
+ * evaluate() to make the computer play differently.
  *
  * The human moves in two clicks: first click one of the white pieces to
  * select it (its destinations get highlighted), then click a destination.
@@ -152,12 +153,72 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * Computer player: a random legal move. Replace to make it smarter.
+   * Computer player: minimax with alpha–beta pruning.
+   *
+   * Positions are scored by a stone-count heuristic: the number of the
+   * scoring side's stones minus the opponent's. The search always scores
+   * from the perspective of the side that started it (board.turn at the
+   * root), maximising on that side's turns and minimising on the
+   * opponent's; because the perspective follows the side and not the ply,
+   * passes (the turn staying with the mover) need no special case.
+   * Terminal positions are scored 1000× higher so a game that is
+   * actually decided always beats a good-looking heuristic.
+   *
+   * Tune with DEPTH (search depth, in plies); make evaluate() richer
+   * (e.g. also count potential/adjacency) to play smarter.
    * ------------------------------------------------------------------ */
 
-  function chooseMove(board) {
+  const DEPTH = 3;
+
+  function cloneBoard(board) {
+    return { stones: board.stones.slice(), turn: board.turn };
+  }
+
+  // Stone-count difference from `side`'s perspective.
+  function evaluate(board, side) {
+    return count(board, side) - count(board, opp(side));
+  }
+
+  function search(board, depth, alpha, beta, side) {
+    const diff = evaluate(board, side);
+    if (result(board) !== null) return 1000 * diff;
+    if (depth === 0) return diff;
     const moves = legalMoves(board);
-    return moves[Math.floor(Math.random() * moves.length)];
+    if (moves.length === 0) return 1000 * diff; // unreachable, but safe
+    const maximizing = board.turn === side;
+    let best = maximizing ? -Infinity : Infinity;
+    for (const m of moves) {
+      const nb = cloneBoard(board);
+      makeMove(nb, m);
+      const score = search(nb, depth - 1, alpha, beta, side);
+      if (maximizing) {
+        if (score > best) best = score;
+        if (best > alpha) alpha = best;
+      } else {
+        if (score < best) best = score;
+        if (best < beta) beta = best;
+      }
+      if (alpha >= beta) break; // prune
+    }
+    return best;
+  }
+
+  // The best move for the side to move (random pick among tied moves,
+  // so equal replies are not played identically every time).
+  function chooseMove(board) {
+    const side = board.turn;
+    let bestMoves = [];
+    let bestScore = -Infinity;
+    let alpha = -Infinity;
+    for (const m of legalMoves(board)) {
+      const nb = cloneBoard(board);
+      makeMove(nb, m);
+      const score = search(nb, DEPTH - 1, alpha, Infinity, side);
+      if (score > bestScore) { bestScore = score; bestMoves = [m]; }
+      else if (score === bestScore) bestMoves.push(m);
+      if (score > alpha) alpha = score;
+    }
+    return bestMoves[Math.floor(Math.random() * bestMoves.length)];
   }
 
   /* ------------------------------------------------------------------ *
@@ -324,7 +385,7 @@
 
   /* ------------------------------------------------------------------ */
 
-  const Ataxx = { SIZE, N, EMPTY, WHITE, BLACK, newBoard, legalMoves, movesFrom, hasMoves, makeMove, count, result, chooseMove, createGame };
+  const Ataxx = { SIZE, N, EMPTY, WHITE, BLACK, DEPTH, newBoard, legalMoves, movesFrom, hasMoves, makeMove, count, result, evaluate, search, chooseMove, createGame };
 
   if (typeof window !== 'undefined') {
     window.Ataxx = Ataxx;

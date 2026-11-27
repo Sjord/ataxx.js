@@ -126,6 +126,90 @@ function check(cond, msg) {
     `white ${winsW}, black ${winsB}, draws ${draws}`);
 }
 
+// The search prefers a move that decides the game over a good-looking one.
+{
+  const b = A.newBoard();
+  b.stones = new Array(N).fill(EMPTY);
+  b.stones[idx2(0, 0)] = BLACK;
+  b.stones[idx2(6, 6)] = BLACK;
+  b.stones[idx2(1, 1)] = WHITE;
+  b.stones[idx2(2, 1)] = WHITE;
+  b.stones[idx2(1, 2)] = WHITE;
+  b.turn = BLACK;
+  // Only the jump (0,0) -> (2,2) converts all three white stones at once
+  // (their only common neighbour), ending the game immediately.
+  const m = A.chooseMove(b);
+  check(m.to === idx2(2, 2),
+    'search picks the move that ends the game (got ' +
+    '(' + (m.to % 7) + ',' + ((m.to / 7) | 0) + ')');
+}
+
+// chooseMove plays legal moves, and searched games end and are fair.
+{
+  let totalPlies = 0, winsW = 0, winsB = 0, draws = 0;
+  for (let game = 0; game < 10; game++) {
+    const b = A.newBoard();
+    let guard = 0;
+    while (A.result(b) === null && guard++ < 1000) {
+      const mover = b.turn;
+      const m = A.chooseMove(b);
+      check(b.stones[m.from] === mover, 'search: source is a stone of the mover');
+      check(b.stones[m.to] === EMPTY, 'search: destination is empty');
+      A.makeMove(b, m);
+    }
+    check(guard < 1000, 'searched game ' + game + ' ended before move cap');
+    totalPlies += guard;
+    const r = A.result(b);
+    if (r.winner === WHITE) winsW++;
+    else if (r.winner === BLACK) winsB++;
+    else draws++;
+  }
+  console.log(`search vs search: avg ${(totalPlies / 10).toFixed(1)} plies, ` +
+    `white ${winsW}, black ${winsB}, draws ${draws}`);
+}
+
+// The computer (search) beats a random opponent in the same colour seat.
+{
+  let wins = 0, losses = 0;
+  for (let g = 0; g < 100; g++) {
+    const b = A.newBoard();
+    let guard = 0;
+    while (A.result(b) === null && guard++ < 1000) {
+      if (b.turn === BLACK) A.makeMove(b, A.chooseMove(b));
+      else {
+        const ms = A.legalMoves(b);
+        A.makeMove(b, ms[Math.floor(Math.random() * ms.length)]);
+      }
+    }
+    const r = A.result(b);
+    if (r.winner === BLACK) wins++;
+    else if (r.winner === WHITE) losses++;
+  }
+  console.log(`search vs random: computer wins ${wins}, loses ${losses}`);
+  check(wins >= 70, 'search wins at least 70% of games vs a random opponent');
+}
+
+// The search stays fast enough to play in the browser (500 ms think delay).
+{
+  function midgame(k) {
+    const b = A.newBoard();
+    let n = 0;
+    while (n++ < k && A.result(b) === null)
+      A.makeMove(b, A.legalMoves(b)[Math.floor(Math.random() * A.legalMoves(b).length)]);
+    return b;
+  }
+  let worst = 0;
+  for (let t = 0; t < 10; t++) {
+    const b = midgame(10 + 30 * Math.random());
+    if (A.result(b)) continue;
+    const t0 = process.hrtime.bigint();
+    A.chooseMove(b);
+    worst = Math.max(worst, Number(process.hrtime.bigint() - t0) / 1e6);
+  }
+  console.log(`search time: worst ${worst.toFixed(0)} ms over 10 midgame positions`);
+  check(worst < 250, 'search stays within the think delay (worst ' + worst.toFixed(0) + ' ms)');
+}
+
 if (failures) {
   console.log(failures + ' failure(s)');
   process.exit(1);
