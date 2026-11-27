@@ -9,7 +9,7 @@
   <div class="ataxx-game" id="g2"></div>
   <script src="ataxx-game.js"></script>
   <script>
-  // Simulate a human click and report the resulting DOM state.
+  // Two-click move: select a piece, then click a destination.
   window.addEventListener('load', () => {
     const g1 = document.getElementById('g1');
     const g2 = document.getElementById('g2');
@@ -31,25 +31,41 @@
     }
 
     setTimeout(() => {
-      const cells = [...g1.querySelectorAll('.ataxx-cell.ataxx-legal')];
       const initial = boardOf(g1).board;
-      if (!cells.length) { out.textContent = 'FAIL: no legal cells highlighted'; return; }
-      cells[Math.floor(Math.random() * cells.length)].click();
-      const afterHuman = g1.querySelector('.ataxx-status').textContent;
+      const hintsBefore = g1.querySelectorAll('.ataxx-hint').length;
+
+      // Click white pieces until one with destinations is selected.
+      const pieces = [...g1.querySelectorAll('.ataxx-cell.ataxx-white')];
+      for (let k = 0; k < pieces.length && !g1.querySelector('.ataxx-hint'); k++)
+        pieces[k].click();
+      const selectedCount = g1.querySelectorAll('.ataxx-selected').length;
+      const hintsAfterSelect = g1.querySelectorAll('.ataxx-hint').length;
+
       setTimeout(() => {
-        const { board, cells: c2 } = boardOf(g1);
-        out.textContent =
-          'INITIAL:\n' + initial +
-          '\nAFTER HUMAN CLICK (status): ' + afterHuman +
-          '\nAFTER COMPUTER (status): ' + g1.querySelector('.ataxx-status').textContent +
-          '\nSCORE: ' + g1.querySelector('.ataxx-score').textContent +
-          '\nFINAL:\n' + board +
-          '\nG1 CELLS: ' + c2.length +
-          '\nG2 CELLS: ' + g2.querySelectorAll('.ataxx-cell').length +
-          '\nG2 STATUS: ' + g2.querySelector('.ataxx-status').textContent +
-          '\nG2 SCORE: ' + g2.querySelector('.ataxx-score').textContent +
-          '\nBUTTONS: ' + document.querySelectorAll('.ataxx-new-game').length;
-      }, 1500);
+        const hints = [...g1.querySelectorAll('.ataxx-hint')];
+        if (!hints.length) { out.textContent = 'FAIL: no hint after selection'; return; }
+        hints[Math.floor(Math.random() * hints.length)].click();
+        const afterHuman = g1.querySelector('.ataxx-status').textContent;
+        const selectedAfterMove = g1.querySelectorAll('.ataxx-selected').length;
+        setTimeout(() => {
+          const { board } = boardOf(g1);
+          out.textContent =
+            'INITIAL:\n' + initial +
+            '\nHINTS BEFORE SELECT: ' + hintsBefore +
+            '\nSELECTED AFTER CLICK: ' + selectedCount +
+            '\nHINTS AFTER SELECT: ' + hintsAfterSelect +
+            '\nAFTER HUMAN CLICK (status): ' + afterHuman +
+            '\nSELECTED AFTER MOVE: ' + selectedAfterMove +
+            '\nAFTER COMPUTER (status): ' + g1.querySelector('.ataxx-status').textContent +
+            '\nSCORE: ' + g1.querySelector('.ataxx-score').textContent +
+            '\nFINAL:\n' + board +
+            '\nG1 CELLS: ' + g1.querySelectorAll('.ataxx-cell').length +
+            '\nG2 CELLS: ' + g2.querySelectorAll('.ataxx-cell').length +
+            '\nG2 HINTS: ' + g2.querySelectorAll('.ataxx-hint').length +
+            '\nG2 STATUS: ' + g2.querySelector('.ataxx-status').textContent +
+            '\nBUTTONS: ' + document.querySelectorAll('.ataxx-new-game').length;
+        }, 1500);
+      }, 800);
     }, 300);
   });
   </script>

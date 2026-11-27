@@ -22,15 +22,20 @@ needed. `window.Ataxx` exposes the game logic (`newBoard`, `legalMoves`,
   bottom-right corners).
 - A move one square away (in any of the 8 directions) **adds** a stone; a
   move two squares away **jumps** (the stone moves instead of being copied).
+  In the UI a move takes two clicks: click one of your pieces to select it
+  (a blue ring appears and its destinations are highlighted), then click a
+  highlighted destination. Clicking another piece switches the selection;
+  clicking the selected piece again or an unhighlighted square cancels it.
 - Opponent stones adjacent to the destination are converted to your colour.
 - A side that has no legal moves passes; the game ends when the board is
   full (or no moves exist at all) or one side has no pieces left. Most
   stones wins.
 - The computer currently picks a random legal move. To make it smarter,
   replace `chooseMove()` in `ataxx-game.js` — e.g. with a
-  [minimax](https://en.wikipedia.org/wiki/Minimax) search. Move generation
-  already skips jumps that a normal move can also reach, which keeps the
-  move list small.
+  [minimax](https://en.wikipedia.org/wiki/Minimax) search. `legalMoves()`
+  is already deduplicated (one entry per destination square, no jump where
+  a normal move reaches the same square); `movesFrom(board, from)` gives
+  the per-piece view the UI uses for highlighting.
 
 ## Files
 

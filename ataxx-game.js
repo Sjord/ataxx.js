@@ -9,6 +9,11 @@
  * white (top-right and bottom-left corners) and moves first; the computer
  * plays black (top-left and bottom-right corners) and makes random but
  * legal moves. Replace chooseMove() to make the computer smarter.
+ *
+ * The human moves in two clicks: first click one of the white pieces to
+ * select it (its destinations get highlighted), then click a destination.
+ * Clicking another piece switches the selection; clicking the selected
+ * piece again or an unhighlighted square cancels it.
  */
 (function () {
   'use strict';
@@ -58,16 +63,40 @@
     return out;
   }
 
-  // All legal moves for the side to move.
-  // A move is { from, to }; from === -1 means a normal (1-step) move.
-  // Jumps to a square that a normal move can also reach are omitted.
+  // Empty squares at Chebyshev distance exactly 2 from sq.
+  function jumpsFrom(sq, stones) {
+    const x = sq % SIZE, y = (sq / SIZE) | 0;
+    const out = [];
+    for (const [dx, dy] of DOUBLE_OFFSETS) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || nx >= SIZE || ny < 0 || ny >= SIZE) continue;
+      if (stones[idx(nx, ny)] === EMPTY) out.push(idx(nx, ny));
+    }
+    return out;
+  }
+
+  // All moves of a single stone of the side to move: normal moves to
+  // adjacent empty squares, jumps to empty squares at distance two.
+  // (This per-piece view is what the two-click UI highlights.)
+  function movesFrom(board, from) {
+    if (board.stones[from] !== board.turn) return [];
+    return adjacent(from, EMPTY, board.stones)
+      .concat(jumpsFrom(from, board.stones))
+      .map(to => ({ from, to }));
+  }
+
+  // All moves for the side to move, one entry per destination square:
+  // a normal move (from one representative adjacent stone), or every
+  // jump to the square when only jumps can reach it. This deduplicated
+  // list is what the computer player (and any search) should use.
   function legalMoves(board) {
     const side = board.turn, stones = board.stones;
     const moves = [];
     for (let to = 0; to < N; to++) {
       if (stones[to] !== EMPTY) continue;
-      if (adjacent(to, side, stones).length > 0) {
-        moves.push({ from: -1, to });
+      const normals = adjacent(to, side, stones);
+      if (normals.length > 0) {
+        moves.push({ from: normals[0], to });
       } else {
         const x = to % SIZE, y = (to / SIZE) | 0;
         for (const [dx, dy] of DOUBLE_OFFSETS) {
@@ -89,12 +118,18 @@
     return result;
   }
 
-  // Apply a move (mutates board). The turn passes to the opponent,
-  // or stays with the mover if the opponent has no legal moves.
+  // Apply a move (mutates board). The move type follows from the distance
+  // between source and destination: one square (normal move) leaves the
+  // source stone in place, two squares (jump) removes it. The turn passes
+  // to the opponent, or stays with the mover if the opponent has no legal
+  // moves.
   function makeMove(board, move) {
     const side = board.turn, stones = board.stones;
-    if (move.from >= 0) stones[move.from] = EMPTY; // jump: remove source
-    stones[move.to] = side;                        // add/leave stone at target
+    const dist = Math.max(
+      Math.abs((move.from % SIZE) - (move.to % SIZE)),
+      Math.abs(((move.from / SIZE) | 0) - ((move.to / SIZE) | 0)));
+    if (dist === 2) stones[move.from] = EMPTY; // jump: remove source
+    stones[move.to] = side;                    // normal: source stays
     for (const sq of adjacent(move.to, opp(side), stones)) stones[sq] = side;
     board.turn = hasMoves(board, opp(side)) ? opp(side) : side;
   }
@@ -139,6 +174,7 @@
 .ataxx-hint::after{content:'';position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:rgba(0,0,0,.25)}
 .ataxx-cell.ataxx-legal{cursor:pointer}
 .ataxx-cell.ataxx-legal:hover{background:#c9c2ab}
+.ataxx-selected .ataxx-piece{box-shadow:inset 0 0 0 1px #999,0 0 0 3px #3f8ae0}
 .ataxx-status{margin:8px 0 4px;font-size:14px;min-height:18px}
 .ataxx-score{font-size:13px;color:#666;margin-bottom:8px}
 .ataxx-new-game{font-size:13px;padding:4px 14px;border:1px solid #bbb;border-radius:6px;background:#fff;cursor:pointer}
@@ -178,18 +214,26 @@
     el.appendChild(button);
 
     let board = null;
-    let busy = false; // true while the computer is "thinking"
+    let busy = false;  // true while the computer is "thinking"
+    let selected = null; // square of the selected own piece, or null
 
     function render() {
-      // Squares the human can move to (shown as hint dots).
-      const legal = (!busy && board.turn === WHITE && !result(board))
-        ? new Set(legalMoves(board).map(m => m.to))
+      const interactive = !busy && board.turn === WHITE && !result(board);
+      // Destinations of the selected piece, shown as hint dots.
+      const targets = (interactive && selected !== null)
+        ? new Set(movesFrom(board, selected).map(m => m.to))
         : new Set();
       for (let i = 0; i < N; i++) {
         const s = board.stones[i];
-        cells[i].className = 'ataxx-cell'
-          + (s === WHITE ? ' ataxx-white' : s === BLACK ? ' ataxx-black' : '')
-          + (legal.has(i) ? ' ataxx-hint ataxx-legal' : '');
+        let cls = 'ataxx-cell'
+          + (s === WHITE ? ' ataxx-white' : s === BLACK ? ' ataxx-black' : '');
+        if (interactive) {
+          if (s === WHITE)
+            cls += ' ataxx-legal' + (i === selected ? ' ataxx-selected' : '');
+          else if (s === EMPTY && targets.has(i))
+            cls += ' ataxx-hint ataxx-legal';
+        }
+        cells[i].className = cls;
         cells[i].textContent = '';
         if (s !== EMPTY) {
           const piece = document.createElement('div');
@@ -201,15 +245,26 @@
         + ' — Computer (black) ' + count(board, BLACK);
     }
 
+    // A move takes two clicks: first select one of your pieces, then
+    // click one of its highlighted destinations.
     function onCellClick(i) {
       if (busy || board.turn !== WHITE || result(board)) return;
-      const moves = legalMoves(board);
-      // A normal move to the clicked square always beats a jump there.
-      const move = moves.find(m => m.to === i && m.from === -1)
-        || moves.find(m => m.to === i);
-      if (!move) return;
+      if (board.stones[i] === WHITE) {
+        // Select a piece, or click the selected piece again to deselect.
+        selected = (selected === i) ? null : i;
+        render();
+        return;
+      }
+      if (board.stones[i] !== EMPTY || selected === null) return;
+      if (!movesFrom(board, selected).some(m => m.to === i)) {
+        selected = null; // invalid destination: cancel the selection
+        render();
+        return;
+      }
+      const from = selected;
+      selected = null;
       busy = true;
-      makeMove(board, move);
+      makeMove(board, { from, to: i });
       if (board.turn === WHITE) statusEl.textContent = 'Computer has no moves — it passes.';
       render();
       syncTurn();
@@ -251,6 +306,7 @@
     function startGame() {
       board = newBoard();
       busy = false;
+      selected = null;
       statusEl.textContent = 'Your turn';
       render();
       syncTurn();
@@ -268,7 +324,7 @@
 
   /* ------------------------------------------------------------------ */
 
-  const Ataxx = { SIZE, N, EMPTY, WHITE, BLACK, newBoard, legalMoves, hasMoves, makeMove, count, result, chooseMove, createGame };
+  const Ataxx = { SIZE, N, EMPTY, WHITE, BLACK, newBoard, legalMoves, movesFrom, hasMoves, makeMove, count, result, chooseMove, createGame };
 
   if (typeof window !== 'undefined') {
     window.Ataxx = Ataxx;

@@ -41,10 +41,22 @@
         }, 200);
         return;
       }
-      const legal = [...g.querySelectorAll('.ataxx-cell.ataxx-legal')];
-      if (legal.length) {
-        legal[Math.floor(Math.random() * legal.length)].click();
-        plies++;
+      // Only act when it is actually the human's turn (not while the
+      // computer is thinking or the human just passed).
+      if (/^Your turn$|it passes/.test(status)) {
+        const hint = g.querySelector('.ataxx-hint');
+        if (hint) {
+          // a piece is selected: finish the move
+          hint.click();
+          plies++;
+        } else {
+          // select a piece (try each until destinations are highlighted)
+          const pieces = [...g.querySelectorAll('.ataxx-cell.ataxx-white')];
+          for (let k = 0; k < pieces.length && !g.querySelector('.ataxx-hint'); k++)
+            pieces[k].click();
+          if (!g.querySelector('.ataxx-hint'))
+            out.textContent = 'STALLED: no white piece has a move';
+        }
       }
       setTimeout(tick, 1500);
     }

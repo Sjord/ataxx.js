@@ -21,11 +21,11 @@ function check(cond, msg) {
   check(A.result(b) === null, 'game not over at start');
 }
 
-// A normal move adds a stone (the original stays).
+// A normal move (distance 1) adds a stone: the source stays.
 {
   const b = A.newBoard();
-  A.makeMove(b, { from: -1, to: idx2(5, 1) }); // white from (6,0) to (5,1)
-  check(b.stones[idx2(6, 0)] === WHITE, 'original stone stays');
+  A.makeMove(b, { from: idx2(6, 0), to: idx2(5, 1) });
+  check(b.stones[idx2(6, 0)] === WHITE, 'source stays on a normal move');
   check(b.stones[idx2(5, 1)] === WHITE, 'stone added at destination');
   check(A.count(b, WHITE) === 3, 'white has three stones');
   check(b.turn === BLACK, 'turn passed to black');
@@ -51,28 +51,29 @@ function check(cond, msg) {
   b.stones[idx2(6, 0)] = WHITE;
   b.stones[idx2(0, 6)] = WHITE;
   b.turn = BLACK;
-  // normal move: black stone adjacent to (1,1) exists ((0,0) and (0,1))
-  A.makeMove(b, { from: -1, to: idx2(1, 1) });
+  A.makeMove(b, { from: idx2(0, 0), to: idx2(1, 1) }); // normal move
   check(b.stones[idx2(1, 1)] === BLACK, 'black placed at (1,1)');
   check(b.stones[idx2(0, 2)] === BLACK, 'white (0,2) converted to black');
   check(b.stones[idx2(6, 0)] === WHITE, 'white (6,0) untouched');
   check(A.count(b, BLACK) === 4 && A.count(b, WHITE) === 2, 'counts after conversion');
 }
 
-// Move generation at the start: 6 normal moves, 10 jumps, no duplicates.
+// Move generation at the start: each corner stone has 3 normal moves
+// (adjacent empty squares) and 5 jumps (distance two) — 8 each, 16 total.
 {
   const b = A.newBoard();
   const w = A.legalMoves(b);
-  check(w.some(m => m.to === idx2(5, 0) && m.from === -1), 'normal move to (5,0)');
-  check(w.some(m => m.to === idx2(4, 0)), 'jump to (4,0)');
-  check(w.some(m => m.to === idx2(4, 2)), 'diagonal jump to (4,2)');
+  check(w.some(m => m.to === idx2(5, 0) && m.from === idx2(6, 0)), 'normal move to (5,0)');
+  check(w.some(m => m.to === idx2(4, 0) && m.from === idx2(6, 0)), 'jump to (4,0)');
+  check(w.some(m => m.to === idx2(4, 2) && m.from === idx2(6, 0)), 'diagonal jump to (4,2)');
   check(w.length === 2 * 3 + 2 * 5, 'white start: 6 normal + 10 jump moves');
-  const byTo = {};
-  for (const m of w) (byTo[m.to] = byTo[m.to] || []).push(m);
-  for (const to in byTo) {
-    if (byTo[to].some(m => m.from === -1))
-      check(byTo[to].length === 1, 'no jump duplicates normal move to ' + to);
-  }
+  // legalMoves is the union of movesFrom over the side's stones
+  let union = 0;
+  for (let i = 0; i < A.N; i++)
+    if (b.stones[i] === A.WHITE) union += A.movesFrom(b, i).length;
+  check(union === w.length, 'legalMoves is the union of movesFrom');
+  // movesFrom for a stone that does not belong to the side to move
+  check(A.movesFrom(b, idx2(0, 0)).length === 0, 'movesFrom rejects the opponent');
 }
 
 // Pass: a side with no moves does not get the turn.
@@ -102,15 +103,17 @@ function check(cond, msg) {
     while (A.result(b) === null && guard++ < 1000) {
       const moves = A.legalMoves(b);
       check(moves.length > 0, 'legal moves exist while game is ongoing');
+      const mover = b.turn;
       const m = moves[Math.floor(Math.random() * moves.length)];
+      check(b.stones[m.from] === mover, 'source is a stone of the mover');
       check(b.stones[m.to] === EMPTY, 'destination is empty');
-      if (m.from >= 0) {
-        check(b.stones[m.from] === b.turn, 'jump source is a stone of mover');
-        const dx = Math.abs((m.from % 7) - (m.to % 7));
-        const dy = Math.abs(((m.from / 7) | 0) - ((m.to / 7) | 0));
-        check(Math.max(dx, dy) === 2, 'jump is exactly two squares');
-      }
+      const dist = Math.max(
+        Math.abs((m.from % 7) - (m.to % 7)),
+        Math.abs(((m.from / 7) | 0) - ((m.to / 7) | 0)));
+      check(dist === 1 || dist === 2, 'move is one or two squares');
       A.makeMove(b, m);
+      if (dist === 1) check(b.stones[m.from] === mover, 'normal move keeps the source');
+      else check(b.stones[m.from] === EMPTY, 'jump clears the source');
     }
     check(guard < 1000, 'game ' + game + ' ended before move cap');
     totalPlies += guard;
