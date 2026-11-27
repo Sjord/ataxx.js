@@ -281,13 +281,13 @@
 .ataxx-game{display:inline-block;text-align:center;font-family:system-ui,-apple-system,sans-serif;color:#333;padding:12px;background:#f6f4f0;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.15);margin:8px;vertical-align:top}
 .ataxx-board{display:grid;grid-template-columns:repeat(7,44px);grid-template-rows:repeat(7,44px);gap:3px;background:#4a4a4a;padding:6px;border-radius:8px;justify-content:center;margin:0 auto}
 .ataxx-cell{position:relative;background:#d9d4c5;border-radius:4px}
-.ataxx-piece{position:absolute;inset:8%;border-radius:50%}
-.ataxx-black{background:radial-gradient(circle at 35% 30%,#555,#000)}
-.ataxx-white{background:radial-gradient(circle at 35% 30%,#fff,#cfcfcf);box-shadow:inset 0 0 0 1px #999}
+.ataxx-piece{position:absolute;inset:7%;border-radius:50%}
+.ataxx-piece.ataxx-black{background:radial-gradient(circle at 35% 30%,#77736a 0%,#34322d 40%,#121110 100%);box-shadow:0 2px 3px rgba(0,0,0,.35),inset 0 1px 2px rgba(217,212,197,.45),inset 0 -3px 5px rgba(0,0,0,.45)}
+.ataxx-piece.ataxx-white{background:radial-gradient(circle at 35% 30%,#fff 0%,#f3f1ea 45%,#d6d2c4 100%);box-shadow:0 2px 3px rgba(0,0,0,.3),inset 0 0 0 1px #b9b4a4,inset 0 -3px 5px rgba(0,0,0,.1)}
 .ataxx-hint::after{content:'';position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:rgba(0,0,0,.25)}
 .ataxx-cell.ataxx-legal{cursor:pointer}
 .ataxx-cell.ataxx-legal:hover{background:#c9c2ab}
-.ataxx-selected .ataxx-piece{box-shadow:inset 0 0 0 1px #999,0 0 0 3px #3f8ae0}
+.ataxx-cell.ataxx-selected .ataxx-piece{box-shadow:0 0 0 3px #3f8ae0,0 2px 4px rgba(0,0,0,.35)}
 .ataxx-status{margin:8px 0 4px;font-size:14px;min-height:18px}
 .ataxx-score{font-size:13px;color:#666;margin-bottom:8px}
 .ataxx-new-game{font-size:13px;padding:4px 14px;border:1px solid #bbb;border-radius:6px;background:#fff;cursor:pointer}
